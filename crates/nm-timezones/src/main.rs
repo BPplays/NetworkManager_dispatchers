@@ -57,9 +57,8 @@ async fn set_tz() {
         },
         Err(e) => error!("Failed to determine timezone: {}", e),
     }
-
-
 }
+
 
 #[tokio::main]
 async fn main() {
@@ -94,6 +93,21 @@ async fn main() {
         da::ConnectivityChange |
         da::DnsChange
         => {
+            match (
+                args.dispatcher.dhcp6_tzdb_timezone,
+                args.dispatcher.dhcp6_posix_timezone,
+            ) {
+                (Some(tzdb), Some(_)) |
+                (Some(tzdb), None) => {
+                    info!("{}", tzdb);
+                    return
+                }
+                (None, Some(posix)) => {
+                    warn!("no tzdb but posix (not implmented): {}", posix);
+                    return
+                }
+                (None, None) => {}
+            }
             set_tz().await
         }
 

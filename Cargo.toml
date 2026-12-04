@@ -23,6 +23,7 @@ tokio = { version = "1.54.1", features = ["full"] }
 libc = "0.2.191"
 
 nmrs = "3.5.7"
+jiff = "1.1.0"
 
 
 ipnet = { version = "2.12.2", features = ["ser_as_str", "serde"] }

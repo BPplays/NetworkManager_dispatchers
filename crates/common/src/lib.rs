@@ -7,6 +7,8 @@ use tracing::{
     error,
 };
 
+mod timezone;
+
 use bytesize::ByteSize;
 
 use ltrace::{RollingWriter, Rotation};

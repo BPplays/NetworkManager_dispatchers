@@ -1,0 +1,25 @@
+[package]
+name = "consolidate-timezones"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bytesize.workspace = true
+clap.workspace = true
+libc.workspace = true
+ltrace.workspace = true
+nmrs.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+uom.workspace = true
+jiff.workspace = true
+
+common.workspace = true
+tzlookup = { version = "3", features = ["systemd"] }

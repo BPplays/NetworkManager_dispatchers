@@ -19,6 +19,7 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 uom.workspace = true
+jiff.workspace = true
 
 common.workspace = true
 tzlookup = { version = "3", features = ["systemd"] }
