@@ -37,6 +37,28 @@ pub struct Args {
 
 }
 
+async fn set_tz() {
+    match tzget::get_timezone(
+        tzget::TimezoneLookupStrategy::MostFrequent,
+        Duration::from_secs(5),
+        None,
+    ) {
+        Ok(timezone) => info!("Found timezone {}", timezone),
+        Err(e) => error!("Failed to determine timezone: {}", e),
+    }
+
+
+    match tzSystemd::set_tz(timezone).await {
+        Err(e) => {
+            error!("Error setting timezone: {}", e)
+        }
+        Ok(()) => {
+            info!("=== Set timezone to {} ===", timezone)
+        }
+
+    }
+}
+
 #[tokio::main]
 async fn main() {
 	let args = Args::parse();
@@ -59,23 +81,34 @@ async fn main() {
         3,
 	).unwrap();
 
-    match tzget::get_timezone(
-        tzget::TimezoneLookupStrategy::MostFrequent,
-        Duration::from_secs(5),
-        None,
-    ) {
-        Ok(timezone) => info!("Found timezone {}", timezone),
-        Err(e) => error!("Failed to determine timezone: {}", e),
-    }
-
-
-    match tzSystemd::set_tz(timezone).await {
-        Err(e) => {
-            error!("Error setting timezone: {}", e)
-        }
-        Ok(()) => {
-            info!("=== Set timezone to {} ===", timezone)
+    use common::DispatcherAction as da;
+    match args.dispatcher.action {
+        da::Up |
+        da::Hostname |
+        da::VpnUp |
+        da::Reapply |
+        da::Dhcp6Change |
+        da::Dhcp4Change |
+        da::ConnectivityChange |
+        da::DnsChange
+        => {
+            set_tz().await
         }
 
+        da::PreUp |
+        da::Down |
+        da::PreDown |
+
+        da::VpnPreUp |
+        da::VpnDown |
+        da::VpnPreDown |
+
+        da::DeviceAdd |
+        da::DeviceDelete
+        => {}
+
+        da::Unknown(unk) => {
+            warn!("unknown dispatcher action: {}", unk)
+        }
     }
 }
