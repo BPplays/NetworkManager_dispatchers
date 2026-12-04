@@ -43,20 +43,22 @@ async fn set_tz() {
         Duration::from_secs(5),
         None,
     ) {
-        Ok(timezone) => info!("Found timezone {}", timezone),
+        Ok(timezone) => {
+            info!("Found timezone {}", timezone);
+            match tzSystemd::set_tz(timezone.identifier()).await {
+                Err(e) => {
+                    error!("Error setting timezone: {}", e)
+                }
+                Ok(()) => {
+                    info!("=== Set timezone to {} ===", timezone)
+                }
+
+            }
+        },
         Err(e) => error!("Failed to determine timezone: {}", e),
     }
 
 
-    match tzSystemd::set_tz(timezone).await {
-        Err(e) => {
-            error!("Error setting timezone: {}", e)
-        }
-        Ok(()) => {
-            info!("=== Set timezone to {} ===", timezone)
-        }
-
-    }
 }
 
 #[tokio::main]
