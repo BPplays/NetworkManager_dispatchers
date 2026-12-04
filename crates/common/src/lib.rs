@@ -68,6 +68,13 @@ impl FormatTime for ConditionalTimer {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InitLoggingError {
+    #[error("failed to create log directory {path}")]
+    CreateLogDirectory {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
 	#[error("failed to build rolling log writer for {path}")]
 	RollingWriter {
 		path: String,
@@ -112,6 +119,17 @@ pub fn init_logging(
 		});
 
 	if let Some(path) = path {
+		if let Some(parent) = path.parent().filter(
+			|p| !p.as_os_str().is_empty()
+		) {
+			std::fs::create_dir_all(parent).map_err(|source| {
+				InitLoggingError::CreateLogDirectory {
+					path: parent.display().to_string(),
+					source,
+				}
+			})?;
+		}
+
 		let writer = RollingWriter::builder(&path)
 			.rotation(Rotation::Never)
 			.max_file_size(max_file_size.as_u64())
