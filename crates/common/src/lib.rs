@@ -88,12 +88,13 @@ pub enum InitLoggingError {
 }
 
 pub fn init_logging(
-	path: Option<impl AsRef<Path> + std::fmt::Display>,
+	path: Option<impl AsRef<Path>>,
 	level: LevelFilter,
 	stdout_timestamps: StdoutTimestamps,
 	max_file_size: ByteSize,
 	max_files: usize,
 ) -> Result<Option<WorkerGuard>, InitLoggingError> {
+	let path = path.as_ref().map(AsRef::as_ref);
 
 	let filter = EnvFilter::try_from_default_env()
 		.unwrap_or_else(|_| EnvFilter::new(level.to_string()));
@@ -117,7 +118,7 @@ pub fn init_logging(
 			.max_files(max_files)
 			.build()
 			.map_err(|source| InitLoggingError::RollingWriter {
-				path: path.to_string(),
+				path: path.to_string_lossy().to_string(),
 				source,
 			})?;
 
@@ -133,7 +134,7 @@ pub fn init_logging(
 			)
 			.try_init()
 			.map_err(|source| InitLoggingError::SubscriberInit {
-				path: Some(path.to_string()),
+				path: Some(path.to_string_lossy().to_string()),
 				filter: filter.to_string(),
 				source,
 			})?;
