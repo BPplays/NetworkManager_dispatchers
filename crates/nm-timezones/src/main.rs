@@ -23,6 +23,7 @@ use common::{
 };
 
 use tzlookup::lookup as tzget;
+use tzlookup::systemd as tzSystemd;
 
 
 
@@ -63,7 +64,18 @@ async fn main() {
         Duration::from_secs(5),
         None,
     ) {
-        Ok(timezone) => info!("{}", timezone),
+        Ok(timezone) => info!("Found timezone {}", timezone),
         Err(e) => error!("Failed to determine timezone: {}", e),
+    }
+
+
+    match tzSystemd::set_tz(timezone).await {
+        Err(e) => {
+            error!("Error setting timezone: {}", e)
+        }
+        Ok(()) => {
+            info!("=== Set timezone to {} ===", timezone)
+        }
+
     }
 }
