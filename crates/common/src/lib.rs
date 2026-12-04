@@ -407,7 +407,7 @@ pub struct DispatcherArgs {
 #[derive(Debug, clap::Args)]
 pub struct LogArgs {
 	#[arg(short = 'l', long = "log-file")]
-	pub file: Option<String>,
+	pub file: Option<PathBuf>,
 
 	#[arg(
 		long = "log-level",
@@ -425,6 +425,21 @@ pub struct LogArgs {
 		default_value_t = StdoutTimestamps::Auto
 	)]
 	pub stdout_timestamps: StdoutTimestamps,
+}
+
+pub fn log_file_to_default(
+	input: Option<impl AsRef<Path>>,
+	default: impl AsRef<Path>,
+) -> Option<PathBuf> {
+	let input = input.as_ref().map(AsRef::as_ref);
+	let default = default.as_ref();
+
+    let log_file: Option<PathBuf> = match input {
+        None => Some(default.to_owned()),
+        Some(path) if path == "-" => None,
+        Some(path) => Some(path.to_owned()),
+    };
+	return log_file
 }
 
 

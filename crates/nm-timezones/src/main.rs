@@ -1,4 +1,4 @@
-use std::{net::IpAddr, str::FromStr, time::Duration};
+use std::{net::IpAddr, path::Path, str::FromStr, time::Duration};
 
 use bytesize::ByteSize;
 
@@ -18,10 +18,11 @@ use common::{
     LogArgs,
     init_logging,
     set_niceness,
+    log_file_to_default,
     Nice,
 };
 
-use tzupdate::timezone_lookup as tzget;
+use tzlookup::lookup as tzget;
 
 
 
@@ -47,16 +48,20 @@ async fn main() {
     }
 
 	let _guard = init_logging(
-		args.log.file.as_deref(),
+        log_file_to_default(
+            args.log.file.as_deref(),
+            "/var/log/NetworkManager_dispatchers/nm-timezones/log.txt",
+        ),
 		args.log.level,
 		args.log.stdout_timestamps,
         ByteSize::mb(5),
         3,
 	).unwrap();
 
-    match tzget::get_timezone_consensus(
-        None,
+    match tzget::get_timezone(
+        tzget::TimezoneLookupStrategy::MostFrequent,
         Duration::from_secs(5),
+        None,
     ) {
         Ok(timezone) => info!("{}", timezone),
         Err(e) => error!("Failed to determine timezone: {}", e),
