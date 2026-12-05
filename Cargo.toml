@@ -27,6 +27,8 @@ nmrs = "3.5.7"
 jiff = { version = "1.1", features = ["serde"] }
 uuid = "1.29"
 tempfile = "3"
+strsim = "0.11"
+tzif-codec = "0.1"
 
 
 ipnet = { version = "2.12.2", features = ["ser_as_str", "serde"] }

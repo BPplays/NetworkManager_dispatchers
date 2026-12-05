@@ -392,6 +392,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "tzif-codec",
  "uuid",
 ]
 
@@ -410,17 +411,22 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "bytesize",
+ "ciborium",
  "clap",
  "common",
  "jiff",
  "libc",
  "ltrace",
  "nmrs",
+ "serde",
+ "strsim",
+ "strum",
  "thiserror",
  "tokio",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "tzif-codec",
  "tzlookup",
  "uom",
  "uuid",
@@ -1867,6 +1873,15 @@ name = "tz-rs"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4fc6c929ffa10fb34f4a3c7e9a73620a83ef2e85e47f9ec3381b8289e6762f42"
+
+[[package]]
+name = "tzif-codec"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56582565ed771c6c57d84bc275f345454d57a2ab9404907a9fdb3d239657e600"
+dependencies = [
+ "thiserror",
+]
 
 [[package]]
 name = "tzlookup"

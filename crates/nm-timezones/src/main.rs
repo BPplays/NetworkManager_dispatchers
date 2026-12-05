@@ -1,4 +1,4 @@
-use std::{net-> ::IpAddr, path::Path, str::FromStr, time::Duration};
+use std::{net::IpAddr, path::Path, str::FromStr, time::Duration};
 
 use anyhow::Ok as AOk;
 use anyhow::anyhow;
@@ -111,18 +111,18 @@ async fn run(args: Args) -> anyhow::Result<()> {
                     };
 
                     let mut bytes = Vec::with_capacity(256);
-                    ciborium::ser::into_writer(&interface_tz, bytes);
-                    connection_file.write(&bytes);
-                    info!("{}", tzdb);
-                    return AOk(());
+
+                    ciborium::ser::into_writer(&interface_tz, &mut bytes)?;
+
+                    connFile.write(&bytes)?;
+
+                    info!("{}", tzdb.as_str());
                 }
                 (None, Some(posix)) => {
                     warn!("no tzdb but posix (not implmented): {}", posix);
-                    return AOk(());
                 }
                 (None, None) => {}
             }
-            set_tz().await
         }
 
         da::PreUp |
@@ -178,7 +178,7 @@ async fn main() {
         3,
 	).unwrap();
 
-    match run(args) {
+    match run(args).await {
         Err(e) => {
             error!("error: {}", e)
         }

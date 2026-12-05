@@ -109,7 +109,7 @@ impl ConnectionFileStore {
         }
     }
 
-    /// Remove files belonging to connections that are no longer active.
+    /// List all valid connection files in the configured directory.
     ///
     /// Only considers:
     /// - Direct children of the configured directory.
@@ -117,17 +117,12 @@ impl ConnectionFileStore {
     /// - Files with the configured extension.
     /// - Files whose basename is a canonical hyphenated UUID.
     ///
-    /// Files without valid UUID filenames are left untouched.
-    ///
-    /// Returns the paths of successfully removed files.
-    pub fn prune(
-        &self,
-        active_uuids: &HashSet<Uuid>,
-    ) -> Result<Vec<PathBuf>, ConnectionFileError> {
+    /// Files without valid UUID filenames are ignored.
+    pub fn list(&self) -> Result<Vec<ConnectionFile>, ConnectionFileError> {
         let entries = fs::read_dir(&self.directory)
             .map_err(|e| io_error("read directory", &self.directory, e))?;
 
-        let mut removed_files = Vec::new();
+        let mut files = Vec::new();
 
         for entry in entries {
             let entry = entry.map_err(|e| {
@@ -139,7 +134,7 @@ impl ConnectionFileStore {
             let file_type = entry.file_type()
                 .map_err(|e| io_error("inspect file", &path, e))?;
 
-            // Never follow or remove symlinks, directories, etc.
+            // Never follow symlinks, directories, etc.
             if !file_type.is_file() {
                 continue;
             }
@@ -153,20 +148,48 @@ impl ConnectionFileStore {
                 continue;
             };
 
-            // Only consider canonical UUID filenames.
+            // Only accept canonical UUID filenames.
             let Some(uuid) = parse_canonical_uuid(stem) else {
                 continue;
             };
 
-            // Keep files belonging to active connections.
-            if active_uuids.contains(&uuid) {
+            files.push(ConnectionFile {
+                uuid,
+                path,
+            });
+        }
+
+        Ok(files)
+    }
+
+    /// Remove files belonging to connections that are no longer active.
+    ///
+    /// Only considers:
+    /// - Direct children of the configured directory.
+    /// - Regular files (not directories or symlinks).
+    /// - Files with the configured extension.
+    /// - Files whose basename is a canonical hyphenated UUID.
+    ///
+    /// Files without valid UUID filenames are left untouched.
+    ///
+    /// Returns the paths of successfully removed files.
+    /// Remove files belonging to connections that are no longer active.
+    ///
+    /// Returns the paths of successfully removed files.
+    pub fn prune(
+        &self,
+        active_uuids: &HashSet<Uuid>,
+    ) -> Result<Vec<PathBuf>, ConnectionFileError> {
+        let mut removed_files = Vec::new();
+
+        for file in self.list()? {
+            if active_uuids.contains(&file.uuid()) {
                 continue;
             }
 
-            fs::remove_file(&path)
-                .map_err(|e| io_error("remove file", &path, e))?;
-
-            removed_files.push(path);
+            if file.delete()? {
+                removed_files.push(file.path().to_path_buf());
+            }
         }
 
         Ok(removed_files)

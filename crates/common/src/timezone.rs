@@ -1,19 +1,19 @@
 
 #[derive(Debug, thiserror::Error)]
 pub enum TimezoneError {
-    #[error("Invalid or unavailable TZDB timezone: {value}")]
-    InvalidTzdb {
-        value: String,
-        #[source]
-        source: jiff::Error,
-    },
+	#[error("Invalid or unavailable TZDB timezone: {value}")]
+	InvalidTzdb {
+		value: String,
+		#[source]
+		source: jiff::Error,
+	},
 
-    #[error("Invalid POSIX timezone: {value}")]
-    InvalidPosix {
-        value: String,
-        #[source]
-        source: jiff::Error,
-    },
+	#[error("Invalid POSIX timezone: {value}")]
+	InvalidPosix {
+		value: String,
+		#[source]
+		source: jiff::Error,
+	},
 }
 
 
@@ -21,19 +21,18 @@ pub enum TimezoneError {
 pub struct TzdbTimezone(String);
 
 impl TzdbTimezone {
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, TimezoneError> {
-        let value = value.into();
+	pub fn new(
+		value: String,
+	) -> Result<Self, TimezoneError> {
 
-        jiff::tz::TimeZone::get(value.as_str())
-            .map_err(|source| TimezoneError::InvalidTzdb {
-                value: value.clone(),
-                source,
-            })?;
+		jiff::tz::TimeZone::get(value.as_str())
+			.map_err(|source| TimezoneError::InvalidTzdb {
+				value: value.clone(),
+				source,
+			})?;
 
-        Ok(Self(value))
-    }
+		Ok(Self(value))
+	}
 }
 
 
@@ -41,99 +40,141 @@ impl TzdbTimezone {
 pub struct PosixTimezone(String);
 
 impl PosixTimezone {
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, TimezoneError> {
-        let value = value.into();
+	pub fn new(
+		value: String,
+	) -> Result<Self, TimezoneError> {
 
-        jiff::tz::TimeZone::posix(value.as_str())
-            .map_err(|source| TimezoneError::InvalidPosix {
-                value: value.clone(),
-                source,
-            })?;
+		jiff::tz::TimeZone::posix(value.as_str())
+			.map_err(|source| TimezoneError::InvalidPosix {
+				value: value.clone(),
+				source,
+			})?;
 
 
-        Ok(Self(value))
-    }
+		Ok(Self(value))
+	}
 }
 
 macro_rules! impl_string_newtype {
-    ($($ty:ty),+ $(,)?) => {
-        $(
-            impl $ty {
-                pub fn as_str(&self) -> &str {
-                    &self.0
-                }
-            }
+	($($ty:ty),+ $(,)?) => {
+		$(
+			impl $ty {
+				pub fn as_str(&self) -> &str {
+					&self.0
+				}
+			}
 
-            impl AsRef<str> for $ty {
-                fn as_ref(&self) -> &str {
-                    self.as_str()
-                }
-            }
+			impl AsRef<str> for $ty {
+				fn as_ref(&self) -> &str {
+					self.as_str()
+				}
+			}
 
-            impl serde::Serialize for $ty {
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> Result<S::Ok, S::Error>
-                where
-                    S: serde::Serializer,
-                {
-                    serializer.serialize_str(self.as_str())
-                }
-            }
+			impl serde::Serialize for $ty {
+				fn serialize<S>(
+					&self,
+					serializer: S,
+				) -> Result<S::Ok, S::Error>
+				where
+					S: serde::Serializer,
+				{
+					serializer.serialize_str(self.as_str())
+				}
+			}
 
-            impl<'de> serde::Deserialize<'de> for $ty {
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> Result<Self, D::Error>
-                where
-                    D: serde::Deserializer<'de>,
-                {
-                    let value =
-                        <String as serde::Deserialize>::deserialize(deserializer)?;
+			impl<'de> serde::Deserialize<'de> for $ty {
+				fn deserialize<D>(
+					deserializer: D,
+				) -> Result<Self, D::Error>
+				where
+					D: serde::Deserializer<'de>,
+				{
+					let value =
+						<String as serde::Deserialize>::deserialize(deserializer)?;
 
-                    Self::new(value)
-                        .map_err(serde::de::Error::custom)
-                }
-            }
-        )+
-    };
+					Self::new(value)
+						.map_err(serde::de::Error::custom)
+				}
+			}
+		)+
+	};
 }
 
 impl_string_newtype!(
-    TzdbTimezone,
-    PosixTimezone,
+	TzdbTimezone,
+	PosixTimezone,
 );
 
 #[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
+	Debug,
+	Clone,
+	PartialEq,
+	Eq,
+	Hash,
+	serde::Serialize,
+	serde::Deserialize,
 )]
 #[serde(tag = "kind", content = "value")]
 pub enum DhcpTimezone {
-    TZDB(TzdbTimezone),
-    Posix(PosixTimezone),
+	TZDB(TzdbTimezone),
+	Posix(PosixTimezone),
 }
 
 #[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
+	Debug,
+	Clone,
+	PartialEq,
+	Eq,
+	Hash,
+	serde::Serialize,
+	serde::Deserialize,
 )]
 pub struct InterfaceTimezone {
-    pub version: u32,
-    pub interface: String,
-    pub dhcp_timezone: DhcpTimezone,
-    pub expires: jiff::Timestamp,
+	pub version: u32,
+	pub interface: String,
+	// pub dhcp_timezone: DhcpTimezone,
+	pub tzdb_timezone: TzdbTimezone,
+	pub posix_timezone: PosixTimezone,
+	pub expires: jiff::Timestamp,
 }
+
+
+
+
+
+
+use thiserror::Error;
+
+use tzif_codec::{
+	TzifBuilder,
+	TzifBuildError,
+	TzifError,
+	Version,
+};
+
+#[derive(Debug, Error)]
+pub enum TzifGenerationError {
+	#[error("Invalid POSIX timezone: {0}")]
+	InvalidPosix(#[from] jiff::Error),
+
+	#[error("Failed to build TZif: {0}")]
+	Build(#[from] TzifBuildError),
+
+	#[error("Failed to encode TZif: {0}")]
+	Encode(#[from] TzifError),
+}
+
+pub fn posix_to_tzif(
+	timezone: &PosixTimezone,
+) -> Result<Vec<u8>, TzifGenerationError> {
+	// Build a TZif v3 file with the POSIX rules in its footer.
+	let tzif = TzifBuilder::transitions()
+		.local_time_type("UTC", 0, false)
+		.footer(timezone.as_str())
+		.version(Version::V3)
+		.build()?;
+
+	Ok(tzif.to_bytes()?)
+}
+
+

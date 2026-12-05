@@ -1,5 +1,5 @@
-mod connection_files;
-mod timezone;
+pub mod connection_files;
+pub mod timezone;
 
 #[allow(unused_imports)]
 use tracing::{
