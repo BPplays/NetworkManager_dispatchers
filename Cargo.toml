@@ -16,14 +16,17 @@ missing_debug_implementations = "warn"
 
 [workspace.dependencies]
 anyhow = "1.0.104"
-serde = { version = "1.0.229", features = ["derive", "rc", "alloc"] }
+serde = { version = "1.0", features = ["derive", "rc", "alloc"] }
+ciborium = "0.2"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
 
 libc = "0.2.191"
 
 nmrs = "3.5.7"
-jiff = "1.1.0"
+jiff = { version = "1.1", features = ["serde"] }
+uuid = "1.29"
+tempfile = "3"
 
 
 ipnet = { version = "2.12.2", features = ["ser_as_str", "serde"] }

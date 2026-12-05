@@ -1,3 +1,6 @@
+mod connection_files;
+mod timezone;
+
 #[allow(unused_imports)]
 use tracing::{
     trace,
@@ -7,7 +10,6 @@ use tracing::{
     error,
 };
 
-mod timezone;
 
 use bytesize::ByteSize;
 
@@ -40,6 +42,7 @@ use nmrs::{ActiveConnection, NetworkManager};
 
 use strum::{Display, EnumString};
 use std::str::FromStr;
+use uuid::Uuid;
 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -422,6 +425,10 @@ pub struct DispatcherArgs {
 	// TODO: make this parse stuff
 	#[arg(env = "DHCP6_IP6_ADDRESS")]
 	pub dhcp6_address_string: Option<String>,
+
+
+	#[arg(env = "CONNECTION_UUID")]
+	pub connection_uuid: Option<Uuid>,
 }
 
 

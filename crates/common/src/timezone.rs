@@ -71,6 +71,33 @@ macro_rules! impl_string_newtype {
                     self.as_str()
                 }
             }
+
+            impl serde::Serialize for $ty {
+                fn serialize<S>(
+                    &self,
+                    serializer: S,
+                ) -> Result<S::Ok, S::Error>
+                where
+                    S: serde::Serializer,
+                {
+                    serializer.serialize_str(self.as_str())
+                }
+            }
+
+            impl<'de> serde::Deserialize<'de> for $ty {
+                fn deserialize<D>(
+                    deserializer: D,
+                ) -> Result<Self, D::Error>
+                where
+                    D: serde::Deserializer<'de>,
+                {
+                    let value =
+                        <String as serde::Deserialize>::deserialize(deserializer)?;
+
+                    Self::new(value)
+                        .map_err(serde::de::Error::custom)
+                }
+            }
         )+
     };
 }
@@ -80,14 +107,33 @@ impl_string_newtype!(
     PosixTimezone,
 );
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(tag = "kind", content = "value")]
 pub enum DhcpTimezone {
     TZDB(TzdbTimezone),
     Posix(PosixTimezone),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct InterfaceTimezone {
-    interface: String,
-    dhcp_timezone: DhcpTimezone,
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+pub struct InterfaceTimezone {
+    pub version: u32,
+    pub interface: String,
+    pub dhcp_timezone: DhcpTimezone,
+    pub expires: jiff::Timestamp,
 }

@@ -1,5 +1,7 @@
-use std::{net::IpAddr, path::Path, str::FromStr, time::Duration};
+use std::{net-> ::IpAddr, path::Path, str::FromStr, time::Duration};
 
+use anyhow::Ok as AOk;
+use anyhow::anyhow;
 use bytesize::ByteSize;
 
 #[allow(unused_imports)]
@@ -24,6 +26,9 @@ use common::{
 
 use tzlookup::lookup as tzget;
 use tzlookup::systemd as tzSystemd;
+
+use common::connection_files::{ConnectionFileStore, ConnectionFile};
+use common::timezone::{InterfaceTimezone, DhcpTimezone, TzdbTimezone};
 
 
 
@@ -60,27 +65,18 @@ async fn set_tz() {
 }
 
 
-#[tokio::main]
-async fn main() {
-	let args = Args::parse();
+async fn run(args: Args) -> anyhow::Result<()> {
 
-    match set_niceness(Nice::try_from(19).unwrap()) {
-        Ok(_) => {}
-        Err(e) => {
-            eprintln!("{}", e)
-        }
-    }
+    let store = ConnectionFileStore::new(
+        "/var/lib/すtimezone/connections",
+        "cbor",
+    )?;
+    store.create_dir_all()?;
 
-	let _guard = init_logging(
-        log_file_to_default(
-            args.log.file.as_deref(),
-            "/var/log/NetworkManager_dispatchers/nm-timezones/log.txt",
-        ),
-		args.log.level,
-		args.log.stdout_timestamps,
-        ByteSize::mb(5),
-        3,
-	).unwrap();
+    let Some(connection_uuid) = args.dispatcher.connection_uuid else {
+        return Err(anyhow!("No connection UUID"));
+    };
+    let connection_file = store.get(connection_uuid);
 
     use common::DispatcherAction as da;
     match args.dispatcher.action {
@@ -99,12 +95,30 @@ async fn main() {
             ) {
                 (Some(tzdb), Some(_)) |
                 (Some(tzdb), None) => {
+                    let tz = DhcpTimezone::TZDB(
+                        TzdbTimezone::new(tzdb)
+                            .inspect_err(|e| error!(
+                                error = %e, "Failed to create TZDB timezone"
+                            ))?
+                    );
+
+                    let interface_tz = InterfaceTimezone{
+                        version: 1,
+                        interface: args.dispatcher.interface,
+                        dhcp_timezone: tz,
+                        expires: jiff::Timestamp::now()
+                            .checked_add(Duration::from_hours(24))?,
+                    };
+
+                    let mut bytes = Vec::with_capacity(256);
+                    ciborium::ser::into_writer(&interface_tz, bytes);
+                    connection_file.write(&bytes);
                     info!("{}", tzdb);
-                    return
+                    return AOk(());
                 }
                 (None, Some(posix)) => {
                     warn!("no tzdb but posix (not implmented): {}", posix);
-                    return
+                    return AOk(());
                 }
                 (None, None) => {}
             }
@@ -127,4 +141,48 @@ async fn main() {
             warn!("unknown dispatcher action: {}", unk)
         }
     }
+
+
+    // NetworkManager is queried independently.
+    let mut active_uuids = get_active_connection_uuids().await?;
+    active_uuids.insert(connection_uuid);
+
+    let removed = store.prune(&active_uuids)?;
+
+    for path in removed {
+        println!("Removed stale connection file: {}", path.display());
+    }
+
+    return AOk(());
+}
+
+#[tokio::main]
+async fn main() {
+	let args = Args::parse();
+
+    match set_niceness(Nice::try_from(19).unwrap()) {
+        Ok(_) => {}
+        Err(e) => {
+            eprintln!("{}", e)
+        }
+    }
+
+	let _guard = init_logging(
+        log_file_to_default(
+            args.log.file.as_deref(),
+            "/var/log/NetworkManager_dispatchers/nm-timezones/log.txt",
+        ),
+		args.log.level,
+		args.log.stdout_timestamps,
+        ByteSize::mb(5),
+        3,
+	).unwrap();
+
+    match run(args) {
+        Err(e) => {
+            error!("error: {}", e)
+        }
+        Ok(_) => {}
+    }
+
 }
