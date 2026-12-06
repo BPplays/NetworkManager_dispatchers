@@ -172,8 +172,8 @@ async fn run(args: Args) -> anyhow::Result<()> {
 						}
 					};
 
+					connection_file.write(&bytes)?;
 					if changed {
-						connection_file.write(&bytes)?;
 						timezone_changed = true;
 					}
 				}
