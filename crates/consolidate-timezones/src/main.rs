@@ -204,6 +204,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
 					None => {}
 					Some(sim) => {
 						timezone = Some(sim.to_owned());
+						break;
 					}
 				}
 			}
@@ -232,6 +233,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
 
 						if install_timezone(&posix).is_ok() {
 							timezone = Some("Custom/PosixDetected".into());
+							break;
 						}
 					}
 				}
