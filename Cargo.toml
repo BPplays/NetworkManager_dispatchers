@@ -52,3 +52,7 @@ fs2 = "0.4.3"
 common = { path = "crates/common" }
 
 
+# benchmarking
+criterion = "0.8"
+
+

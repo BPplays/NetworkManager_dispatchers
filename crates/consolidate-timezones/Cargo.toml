@@ -30,3 +30,10 @@ ciborium.workspace = true
 
 common.workspace = true
 tzlookup = { version = "3", features = ["systemd"] }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "most_similar"
+harness = false
