@@ -152,8 +152,10 @@ async fn run(args: Args) -> anyhow::Result<()> {
 					let existing = connection_file.read();
 					let changed = match existing {
 						Ok(existing) => {
-							let existing_tz: Result<InterfaceTimezone, Error<Error>> =
-								ciborium::from_reader(existing.as_slice());
+							let existing_tz: Result<
+								InterfaceTimezone,
+								ciborium::de::Error<std::io::Error>,
+							> = ciborium::from_reader(existing.as_slice());
 
 
 							match existing_tz {
