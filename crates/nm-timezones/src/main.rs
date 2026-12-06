@@ -149,7 +149,30 @@ async fn run(args: Args) -> anyhow::Result<()> {
 
 					ciborium::ser::into_writer(&interface_tz, &mut bytes)?;
 
-					if connection_file.read().ok().as_deref() != Some(bytes.as_slice()) {
+					let existing = connection_file.read();
+					let changed = match existing {
+						Ok(existing) => {
+							let existing_tz: Result<InterfaceTimezone, Error<Error>> =
+								ciborium::from_reader(existing.as_slice());
+
+
+							match existing_tz {
+								Ok(existing_tz) => {
+									existing_tz.tzdb_timezone != interface_tz.tzdb_timezone ||
+									existing_tz.posix_timezone != interface_tz.posix_timezone
+
+								}
+								Err(_) => {
+									true
+								}
+							}
+						}
+						Err(_) => {
+							true
+						}
+					};
+
+					if changed {
 						connection_file.write(&bytes)?;
 						timezone_changed = true;
 					}
