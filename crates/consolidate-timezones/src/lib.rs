@@ -1,80 +1,154 @@
 use strsim::jaro_winkler;
 use std::collections::HashMap;
 
+struct Unique<'a> {
+	value: &'a str,
+	frequency: usize,
+	last_index: usize,
+}
+
+
+
 pub fn most_similar<'a, S>(
-	strings: &'a [S],
-	tie_breaker: Option<&str>,
-	sample_size: usize,
+    strings: &'a [S],
+    tie_breaker: Option<&str>,
+    sample_size: usize,
 ) -> Option<&'a str>
 where
-	S: AsRef<str>,
+    S: AsRef<str>,
 {
-	if strings.is_empty() {
-		return None;
-	}
+    if strings.is_empty() {
+        return None;
+    }
 
-	if strings.len() == 1 {
-		return Some(strings[0].as_ref());
-	}
+    if strings.len() == 1 {
+        return Some(strings[0].as_ref());
+    }
 
-	const TIE_EPSILON: f64 = 1e-12;
+    const TIE_EPSILON: f64 = 1e-12;
 
-	let sample_size = sample_size.max(1).min(strings.len());
+    // Compress duplicate strings into unique candidates.
+    let mut unique: Vec<Unique<'_>> = Vec::new();
+    let mut unique_indices: HashMap<&str, usize> = HashMap::new();
 
-	// Select evenly distributed sample indices.
-	let sample_indices: Vec<usize> = (0..sample_size)
-		.map(|i| {
-			i * strings.len() / sample_size
-		})
-		.collect();
+    for (original_index, string) in strings.iter().enumerate() {
+        let value = string.as_ref();
 
-	let mut best_index = 0;
-	let mut best_similarity = f64::NEG_INFINITY;
+        if let Some(&index) = unique_indices.get(value) {
+            unique[index].frequency += 1;
+            unique[index].last_index = original_index;
+        } else {
+            let index = unique.len();
 
-	let mut tied = Vec::new();
+            unique.push(Unique {
+                value,
+                frequency: 1,
+                last_index: original_index,
+            });
 
-	// Calculate the average similarity of each candidate
-	// against the sampled strings.
-	for (index, candidate) in strings.iter().enumerate() {
-		let similarity = sample_indices.iter()
-			.map(|&sample_index| {
-				jaro_winkler(
-					candidate.as_ref(),
-					strings[sample_index].as_ref(),
-				)
-			})
-			.sum::<f64>() / sample_size as f64;
+            unique_indices.insert(value, index);
+        }
+    }
 
-		if similarity > best_similarity + TIE_EPSILON {
-			best_similarity = similarity;
-			best_index = index;
+    // All candidates are identical.
+    if unique.len() == 1 {
+        return Some(unique[0].value);
+    }
 
-			tied.clear();
-			tied.push(index);
-		} else if (similarity - best_similarity).abs() <= TIE_EPSILON {
-			tied.push(index);
-		}
-	}
+    let sample_size = sample_size.max(1).min(strings.len());
 
-	// Resolve ties using the optional tie breaker.
-	if tied.len() > 1 {
-		if let Some(tie_breaker) = tie_breaker {
-			best_index = tied.into_iter()
-				.max_by(|&a, &b| {
-					jaro_winkler(
-						tie_breaker,
-						strings[a].as_ref(),
-					).total_cmp(
-						&jaro_winkler(
-							tie_breaker,
-							strings[b].as_ref(),
-						)
-					)
-				})?;
-		}
-	}
+    // Calculate the frequency of each unique string
+    // within the selected sample.
+    let sample_frequencies: Vec<usize> =
+        if sample_size == strings.len() {
+            unique.iter()
+                .map(|entry| entry.frequency)
+                .collect()
+        } else {
+            let mut frequencies = vec![0usize; unique.len()];
 
-	Some(strings[best_index].as_ref())
+            // Select evenly distributed original indices.
+            for i in 0..sample_size {
+                let original_index =
+                    i * strings.len() / sample_size;
+
+                let value = strings[original_index].as_ref();
+
+                let unique_index = *unique_indices
+                    .get(value)
+                    .expect("sampled string must exist");
+
+                frequencies[unique_index] += 1;
+            }
+
+            frequencies
+        };
+
+    let mut best_index = 0;
+    let mut best_similarity = f64::NEG_INFINITY;
+    let mut tied = Vec::new();
+
+    // Calculate weighted average similarity for each
+    // unique candidate against the sampled strings.
+    for (index, candidate) in unique.iter().enumerate() {
+        let mut total_similarity = 0.0;
+
+        for (sample_index, &frequency) in
+            sample_frequencies.iter().enumerate()
+        {
+            if frequency == 0 {
+                continue;
+            }
+
+            total_similarity +=
+                jaro_winkler(
+                    candidate.value,
+                    unique[sample_index].value,
+                ) * frequency as f64;
+        }
+
+        let similarity =
+            total_similarity / sample_size as f64;
+
+        if similarity > best_similarity + TIE_EPSILON {
+            best_similarity = similarity;
+            best_index = index;
+
+            tied.clear();
+            tied.push(index);
+        } else if (similarity - best_similarity).abs()
+            <= TIE_EPSILON
+        {
+            tied.push(index);
+        }
+    }
+
+    // Resolve ties using the optional tie breaker.
+    if tied.len() > 1 {
+        if let Some(tie_breaker) = tie_breaker {
+            best_index = tied.into_iter()
+                .max_by(|&a, &b| {
+                    jaro_winkler(
+                        tie_breaker,
+                        unique[a].value,
+                    )
+                    .total_cmp(
+                        &jaro_winkler(
+                            tie_breaker,
+                            unique[b].value,
+                        ),
+                    )
+                    // Preserve original ordering when
+                    // tie-breaker similarities are equal.
+                    .then_with(|| {
+                        unique[a].last_index
+                            .cmp(&unique[b].last_index)
+                    })
+                })?;
+        }
+    }
+
+    Some(unique[best_index].value)
 }
 
 
