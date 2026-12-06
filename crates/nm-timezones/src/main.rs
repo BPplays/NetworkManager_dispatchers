@@ -6,183 +6,220 @@ use bytesize::ByteSize;
 
 #[allow(unused_imports)]
 use tracing::{
-    trace,
-    debug,
-    info,
-    warn,
-    error,
+	trace,
+	debug,
+	info,
+	warn,
+	error,
 };
 
 use clap;
 use clap::Parser;
 use common::{
-    DispatcherArgs,
-    LogArgs,
-    init_logging,
-    set_niceness,
-    log_file_to_default,
-    Nice,
+	DispatcherArgs,
+	LogArgs,
+	init_logging,
+	set_niceness,
+	log_file_to_default,
+	Nice,
 };
+use zbus_systemd::systemd1::ManagerProxy;
+use zbus_systemd::{zbus};
 
 use tzlookup::lookup as tzget;
 use tzlookup::systemd as tzSystemd;
 
-use common::connection_files::{ConnectionFileStore, ConnectionFile};
-use common::timezone::{InterfaceTimezone, DhcpTimezone, TzdbTimezone};
+use common::connection_files::{
+	ConnectionFileStore,
+	ConnectionFile,
+	get_active_connection_uuids,
+};
+use common::timezone::{
+	InterfaceTimezone,
+	DhcpTimezone,
+	TzdbTimezone,
+	PosixTimezone,
+};
 
 
 
 #[derive(Debug, clap::Parser)]
 pub struct Args {
-    #[command(flatten)]
-    pub dispatcher: DispatcherArgs,
+	#[command(flatten)]
+	pub dispatcher: DispatcherArgs,
 
-    #[command(flatten)]
-    pub log: LogArgs,
+	#[command(flatten)]
+	pub log: LogArgs,
 
 }
 
-async fn set_tz() {
-    match tzget::get_timezone(
-        tzget::TimezoneLookupStrategy::MostFrequent,
-        Duration::from_secs(5),
-        None,
-    ) {
-        Ok(timezone) => {
-            info!("Found timezone {}", timezone);
-            match tzSystemd::set_tz(timezone.identifier()).await {
-                Err(e) => {
-                    error!("Error setting timezone: {}", e)
-                }
-                Ok(()) => {
-                    info!("=== Set timezone to {} ===", timezone)
-                }
+async fn update_tz() -> anyhow::Result<()> {
+    let connection = zbus::Connection::system().await?;
 
-            }
-        },
-        Err(e) => error!("Failed to determine timezone: {}", e),
-    }
+    let manager = ManagerProxy::new(&connection).await?;
+
+    manager
+        .start_unit(
+			"consolidate-timezones.service".into(),
+			"replace".into(),
+		)
+        .await?;
+
+    AOk(())
 }
-
 
 async fn run(args: Args) -> anyhow::Result<()> {
 
-    let store = ConnectionFileStore::new(
-        "/var/lib/すtimezone/connections",
-        "cbor",
-    )?;
-    store.create_dir_all()?;
+	let store = ConnectionFileStore::new(
+		"/var/lib/すtimezone/connections",
+		"cbor",
+	)?;
+	store.create_dir_all()?;
 
-    let Some(connection_uuid) = args.dispatcher.connection_uuid else {
-        return Err(anyhow!("No connection UUID"));
-    };
-    let connection_file = store.get(connection_uuid);
+	let Some(connection_uuid) = args.dispatcher.connection_uuid else {
+		return Err(anyhow!("No connection UUID"));
+	};
+	let connection_file = store.get(connection_uuid);
 
-    use common::DispatcherAction as da;
-    match args.dispatcher.action {
-        da::Up |
-        da::Hostname |
-        da::VpnUp |
-        da::Reapply |
-        da::Dhcp6Change |
-        da::Dhcp4Change |
-        da::ConnectivityChange |
-        da::DnsChange
-        => {
-            match (
-                args.dispatcher.dhcp6_tzdb_timezone,
-                args.dispatcher.dhcp6_posix_timezone,
-            ) {
-                (Some(tzdb), Some(_)) |
-                (Some(tzdb), None) => {
-                    let tz = DhcpTimezone::TZDB(
-                        TzdbTimezone::new(tzdb)
-                            .inspect_err(|e| error!(
-                                error = %e, "Failed to create TZDB timezone"
-                            ))?
-                    );
+	use common::DispatcherAction as da;
+	match args.dispatcher.action {
+		da::Up |
+		da::Hostname |
+		da::VpnUp |
+		da::Reapply |
+		da::Dhcp6Change |
+		da::Dhcp4Change |
+		da::ConnectivityChange |
+		da::DnsChange
+		=> {
+			let mut tzdb_timezone: Option<TzdbTimezone> = None;
+			let mut posix_timezone: Option<PosixTimezone> = None;
 
-                    let interface_tz = InterfaceTimezone{
-                        version: 1,
-                        interface: args.dispatcher.interface,
-                        dhcp_timezone: tz,
-                        expires: jiff::Timestamp::now()
-                            .checked_add(Duration::from_hours(24))?,
-                    };
+			match args.dispatcher.dhcp6_tzdb_timezone {
+				Some(tzdb_str) => {
+					tzdb_timezone = Some(TzdbTimezone::new(tzdb_str)
+						.inspect_err(|e| error!(
+							error = %e, "Failed to create TZDB timezone"
+						))?)
+				}
+				None => {}
+			}
 
-                    let mut bytes = Vec::with_capacity(256);
+			match args.dispatcher.dhcp6_posix_timezone {
+				Some(posix_str) => {
+					posix_timezone = Some(PosixTimezone::new(posix_str)
+						.inspect_err(|e| error!(
+							error = %e, "Failed to create Posix timezone"
+						))?)
+				}
+				None => {}
+			}
 
-                    ciborium::ser::into_writer(&interface_tz, &mut bytes)?;
+			match (
+				&tzdb_timezone,
+				&posix_timezone,
+			) {
+				(Some(_), Some(_)) |
+				(Some(_), None) |
+				(None, Some(_)) => {
 
-                    connFile.write(&bytes)?;
+					let interface_tz = InterfaceTimezone{
+						version: 1,
+						interface: args.dispatcher.interface,
+						tzdb_timezone: tzdb_timezone,
+						posix_timezone: posix_timezone,
+						expires: jiff::Timestamp::now()
+							.checked_add(Duration::from_hours(24))?,
+					};
 
-                    info!("{}", tzdb.as_str());
-                }
-                (None, Some(posix)) => {
-                    warn!("no tzdb but posix (not implmented): {}", posix);
-                }
-                (None, None) => {}
-            }
-        }
+					let mut bytes = Vec::with_capacity(256);
 
-        da::PreUp |
-        da::Down |
-        da::PreDown |
+					ciborium::ser::into_writer(&interface_tz, &mut bytes)?;
 
-        da::VpnPreUp |
-        da::VpnDown |
-        da::VpnPreDown |
+					connection_file.write(&bytes)?;
 
-        da::DeviceAdd |
-        da::DeviceDelete
-        => {}
+					match update_tz().await {
+						Ok(_) => {}
+						Err(e) => {
+							error!("error starting TZ update service: {}", e)
+						}
+					}
+				}
+				(None, None) => {}
+			}
+		}
 
-        da::Unknown(unk) => {
-            warn!("unknown dispatcher action: {}", unk)
-        }
-    }
+		da::PreUp |
+		da::Down |
+		da::PreDown |
+
+		da::VpnPreUp |
+		da::VpnDown |
+		da::VpnPreDown |
+
+		da::DeviceAdd |
+		da::DeviceDelete
+		=> {}
+
+		da::Unknown(unk) => {
+			warn!("unknown dispatcher action: {}", unk)
+		}
+	}
 
 
-    // NetworkManager is queried independently.
-    let mut active_uuids = get_active_connection_uuids().await?;
-    active_uuids.insert(connection_uuid);
+	// NetworkManager is queried independently.
+	let mut active_uuids = get_active_connection_uuids().await?;
+	active_uuids.insert(connection_uuid);
 
-    let removed = store.prune(&active_uuids)?;
+	let pruned = store.prune(&active_uuids)?;
 
-    for path in removed {
-        println!("Removed stale connection file: {}", path.display());
-    }
+	if pruned.len() > 0 {
+		info!(
+			"pruned: {}",
+			pruned.iter()
+				.map(|path| path.display().to_string())
+				.collect::<Vec<_>>()
+				.join(", "),
+		);
 
-    return AOk(());
+		match update_tz().await {
+			Ok(_) => {}
+			Err(e) => {
+				error!("error starting TZ update service: {}", e)
+			}
+		}
+	}
+
+	return AOk(());
 }
 
 #[tokio::main]
 async fn main() {
 	let args = Args::parse();
 
-    match set_niceness(Nice::try_from(19).unwrap()) {
-        Ok(_) => {}
-        Err(e) => {
-            eprintln!("{}", e)
-        }
-    }
+	match set_niceness(Nice::try_from(19).unwrap()) {
+		Ok(_) => {}
+		Err(e) => {
+			eprintln!("{}", e)
+		}
+	}
 
 	let _guard = init_logging(
-        log_file_to_default(
-            args.log.file.as_deref(),
-            "/var/log/NetworkManager_dispatchers/nm-timezones/log.txt",
-        ),
+		log_file_to_default(
+			args.log.file.as_deref(),
+			"/var/log/NetworkManager_dispatchers/nm-timezones/log.txt",
+		),
 		args.log.level,
 		args.log.stdout_timestamps,
-        ByteSize::mb(5),
-        3,
+		ByteSize::mb(5),
+		3,
 	).unwrap();
 
-    match run(args).await {
-        Err(e) => {
-            error!("error: {}", e)
-        }
-        Ok(_) => {}
-    }
+	match run(args).await {
+		Err(e) => {
+			error!("error: {}", e)
+		}
+		Ok(_) => {}
+	}
 
 }

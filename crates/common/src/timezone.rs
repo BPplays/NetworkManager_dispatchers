@@ -133,8 +133,8 @@ pub struct InterfaceTimezone {
 	pub version: u32,
 	pub interface: String,
 	// pub dhcp_timezone: DhcpTimezone,
-	pub tzdb_timezone: TzdbTimezone,
-	pub posix_timezone: PosixTimezone,
+	pub tzdb_timezone: Option<TzdbTimezone>,
+	pub posix_timezone: Option<PosixTimezone>,
 	pub expires: jiff::Timestamp,
 }
 

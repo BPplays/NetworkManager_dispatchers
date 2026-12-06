@@ -25,5 +25,8 @@ uuid.workspace = true
 serde.workspace = true
 ciborium.workspace = true
 
+zbus.workspace= true
+zbus_systemd.workspace= true
+
 common.workspace = true
 tzlookup = { version = "3", features = ["systemd"] }
