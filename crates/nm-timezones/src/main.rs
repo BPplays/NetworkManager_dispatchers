@@ -26,6 +26,13 @@ use common::{
 use zbus_systemd::systemd1::ManagerProxy;
 use zbus_systemd::{zbus};
 
+
+use std::{
+    collections::HashSet,
+};
+
+use uuid::Uuid;
+
 use tzlookup::lookup as tzget;
 use tzlookup::systemd as tzSystemd;
 
@@ -69,6 +76,8 @@ async fn update_tz() -> anyhow::Result<()> {
 }
 
 async fn run(args: Args) -> anyhow::Result<()> {
+	let mut timezone_changed = false;
+	let mut active_uuids: HashSet<Uuid> = Default::default();
 
 	let store = ConnectionFileStore::new(
 		"/var/lib/すtimezone/connections",
@@ -76,22 +85,26 @@ async fn run(args: Args) -> anyhow::Result<()> {
 	)?;
 	store.create_dir_all()?;
 
-	let Some(connection_uuid) = args.dispatcher.connection_uuid else {
-		return Err(anyhow!("No connection UUID"));
-	};
-	let connection_file = store.get(connection_uuid);
+
 
 	use common::DispatcherAction as da;
-	match args.dispatcher.action {
-		da::Up |
-		da::Hostname |
-		da::VpnUp |
-		da::Reapply |
-		da::Dhcp6Change |
-		da::Dhcp4Change |
-		da::ConnectivityChange |
-		da::DnsChange
+	match (args.dispatcher.action, args.dispatcher.connection_uuid) {
+		(
+			da::Up |
+			da::Hostname |
+			da::VpnUp |
+			da::Reapply |
+			da::Dhcp6Change |
+			da::Dhcp4Change |
+			da::ConnectivityChange |
+			da::DnsChange,
+
+			Some(connection_uuid)
+		)
 		=> {
+			active_uuids.insert(connection_uuid);
+
+			let connection_file = store.get(connection_uuid);
 			let mut tzdb_timezone: Option<TzdbTimezone> = None;
 			let mut posix_timezone: Option<PosixTimezone> = None;
 
@@ -136,40 +149,47 @@ async fn run(args: Args) -> anyhow::Result<()> {
 
 					ciborium::ser::into_writer(&interface_tz, &mut bytes)?;
 
-					connection_file.write(&bytes)?;
-
-					match update_tz().await {
-						Ok(_) => {}
-						Err(e) => {
-							error!("error starting TZ update service: {}", e)
-						}
+					if connection_file.read().ok().as_deref() != Some(bytes.as_slice()) {
+						connection_file.write(&bytes)?;
+						timezone_changed = true;
 					}
 				}
-				(None, None) => {}
+				(None, None) => {
+					if connection_file.exists()? {
+						connection_file.delete()?;
+						timezone_changed = true;
+					}
+				}
 			}
 		}
 
-		da::PreUp |
-		da::Down |
-		da::PreDown |
+		(
+			da::PreUp |
+			da::Down |
+			da::PreDown |
 
-		da::VpnPreUp |
-		da::VpnDown |
-		da::VpnPreDown |
+			da::VpnPreUp |
+			da::VpnDown |
+			da::VpnPreDown |
 
-		da::DeviceAdd |
-		da::DeviceDelete
+			da::DeviceAdd |
+			da::DeviceDelete,
+
+			_
+		)
 		=> {}
 
-		da::Unknown(unk) => {
-			warn!("unknown dispatcher action: {}", unk)
+		(da::Unknown(unk), _) => {
+			warn!("Unknown dispatcher action: {}", unk)
+		}
+
+		(action, None) => {
+			error!("No connection UUID, action: {}", action)
 		}
 	}
 
 
-	// NetworkManager is queried independently.
-	let mut active_uuids = get_active_connection_uuids().await?;
-	active_uuids.insert(connection_uuid);
+	active_uuids.extend(get_active_connection_uuids().await?);
 
 	let pruned = store.prune(&active_uuids)?;
 
@@ -182,10 +202,15 @@ async fn run(args: Args) -> anyhow::Result<()> {
 				.join(", "),
 		);
 
+		timezone_changed = true;
+	}
+
+
+	if timezone_changed {
 		match update_tz().await {
 			Ok(_) => {}
 			Err(e) => {
-				error!("error starting TZ update service: {}", e)
+				error!("Error starting TZ update service: {}", e)
 			}
 		}
 	}

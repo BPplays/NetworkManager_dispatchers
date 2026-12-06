@@ -120,8 +120,13 @@ pub fn collect_unexpired_timezones(
 			continue;
 		}
 
-		tzdb_timezones.push(timezone.tzdb_timezone);
-		posix_timezones.push(timezone.posix_timezone);
+		if let Some(tzdb) = timezone.tzdb_timezone {
+			tzdb_timezones.push(tzdb);
+		}
+
+		if let Some(posix) = timezone.posix_timezone {
+			posix_timezones.push(posix);
+		}
 	}
 
 	Ok((tzdb_timezones, posix_timezones))
@@ -157,6 +162,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
 	)?;
 	let connection_files = store.list()?;
 	let (tzdbs, posixes) = collect_unexpired_timezones(&connection_files)?;
+
 
 	let mut timezones: Vec<Timezones> = vec![];
 	match args.timezone_preference {
