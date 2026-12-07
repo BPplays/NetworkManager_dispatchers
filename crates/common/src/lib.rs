@@ -477,7 +477,7 @@ macro_rules! boxed_log {
         let width = message.len() + 8;
 
         let border = "=".repeat(width);
-        let empty = ::std::format!("=== {}===", " ".repeat(message.len() + 2));
+        let empty = ::std::format!("==={}===", " ".repeat(message.len() + 2));
         let content = ::std::format!("=== {} ===", message);
 
         $logger!("{border}");
