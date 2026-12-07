@@ -3,11 +3,11 @@ pub mod timezone;
 
 #[allow(unused_imports)]
 use tracing::{
-    trace,
-    debug,
-    info,
-    warn,
-    error,
+	trace,
+	debug,
+	info,
+	warn,
+	error,
 };
 
 
@@ -73,12 +73,12 @@ impl FormatTime for ConditionalTimer {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InitLoggingError {
-    #[error("failed to create log directory {path}")]
-    CreateLogDirectory {
-        path: String,
-        #[source]
-        source: std::io::Error,
-    },
+	#[error("failed to create log directory {path}")]
+	CreateLogDirectory {
+		path: String,
+		#[source]
+		source: std::io::Error,
+	},
 
 	#[error("failed to build rolling log writer for {path}")]
 	RollingWriter {
@@ -462,30 +462,30 @@ pub fn log_file_to_default(
 	let input = input.as_ref().map(AsRef::as_ref);
 	let default = default.as_ref();
 
-    let log_file: Option<PathBuf> = match input {
-        None => Some(default.to_owned()),
-        Some(path) if path == "-" => None,
-        Some(path) => Some(path.to_owned()),
-    };
+	let log_file: Option<PathBuf> = match input {
+		None => Some(default.to_owned()),
+		Some(path) if path == "-" => None,
+		Some(path) => Some(path.to_owned()),
+	};
 	return log_file
 }
 
 #[macro_export]
 macro_rules! boxed_log {
-    ($logger:path, $($arg:tt)*) => {{
-        let message = ::std::format!($($arg)*);
-        let width = message.len() + 8;
+	($logger:path, $($arg:tt)*) => {{
+		let message = ::std::format!($($arg)*);
+		let width = message.len() + 8;
 
-        let border = "=".repeat(width);
-        let empty = ::std::format!("==={}===", " ".repeat(message.len() + 2));
-        let content = ::std::format!("=== {} ===", message);
+		let border = "=".repeat(width);
+		let empty = ::std::format!("==={}===", " ".repeat(message.len() + 2));
+		let content = ::std::format!("=== {} ===", message);
 
-        $logger!("{border}");
-        $logger!("{empty}");
-        $logger!("{content}");
-        $logger!("{empty}");
-        $logger!("{border}");
-    }};
+		$logger!("{border}");
+		$logger!("{empty}");
+		$logger!("{content}");
+		$logger!("{empty}");
+		$logger!("{border}");
+	}};
 }
 
 
