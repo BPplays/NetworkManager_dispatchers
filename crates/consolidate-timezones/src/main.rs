@@ -12,6 +12,10 @@ use tracing::{
 	warn,
 	error,
 };
+#[allow(unused_imports)]
+use common::{
+	boxed_log
+};
 
 use clap;
 use clap::Parser;
@@ -160,6 +164,8 @@ enum Timezones {
 }
 
 async fn run(args: Args) -> anyhow::Result<()> {
+	info!("");
+	info!("starting timezone consolidation");
 
 	let store = ConnectionFileStore::new(
 		"/var/lib/すtimezone/connections",
@@ -268,10 +274,10 @@ async fn run(args: Args) -> anyhow::Result<()> {
 		info!("Found timezone {}", timezone);
 		match tzSystemd::set_tz(&timezone).await {
 			Err(e) => {
-				error!("Error setting timezone: {}", e)
+				boxed_log!(error, "Error setting timezone: {}", e)
 			}
 			Ok(()) => {
-				info!("=== Set timezone to {} ===", timezone)
+				boxed_log!(info, "Set timezone to {}", timezone);
 			}
 
 		}

@@ -470,6 +470,24 @@ pub fn log_file_to_default(
 	return log_file
 }
 
+#[macro_export]
+macro_rules! boxed_log {
+    ($logger:path, $($arg:tt)*) => {{
+        let message = ::std::format!($($arg)*);
+        let width = message.len() + 8;
+
+        let border = "=".repeat(width);
+        let empty = ::std::format!("=== {}===", " ".repeat(message.len() + 2));
+        let content = ::std::format!("=== {} ===", message);
+
+        $logger!("{border}");
+        $logger!("{empty}");
+        $logger!("{content}");
+        $logger!("{empty}");
+        $logger!("{border}");
+    }};
+}
+
 
 #[cfg(test)]
 mod tests {
