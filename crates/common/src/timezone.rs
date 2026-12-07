@@ -169,7 +169,6 @@ pub fn posix_to_tzif(
 ) -> Result<Vec<u8>, TzifGenerationError> {
 	// Build a TZif v3 file with the POSIX rules in its footer.
 	let tzif = TzifBuilder::transitions()
-		.local_time_type("UTC", 0, false)
 		.footer(timezone.as_str())
 		.version(Version::V3)
 		.build()?;
