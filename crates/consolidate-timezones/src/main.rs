@@ -45,9 +45,14 @@ pub enum TimezonePreference {
 }
 
 #[derive(Debug, clap::Parser)]
+#[command(version, about)]
 pub struct Args {
 
-	#[arg(default_value_t = TimezonePreference::Tzdb)]
+	#[arg(
+		short = 't',
+		long = "timezone-preference",
+		default_value_t = TimezonePreference::Tzdb
+	)]
 	pub timezone_preference: TimezonePreference,
 
 	#[command(flatten)]

@@ -51,6 +51,7 @@ use common::timezone::{
 
 
 #[derive(Debug, clap::Parser)]
+#[command(version, about)]
 pub struct Args {
 	#[command(flatten)]
 	pub dispatcher: DispatcherArgs,

@@ -717,25 +717,45 @@ mod tests {
 		assert_eq!(parsed.footer.as_deref(), Some(rule.as_str()));
 	}
 
+
 	#[test]
-	fn generated_tzif_fixed_offset_has_no_transitions_or_footer() {
-		let rule = PosixTimezone::new(
-			"UTC0".into(),
-		).unwrap();
+	fn generated_tzif_fixed_offset_preserves_offset_without_transitions() {
+		for (posix, expected_offset_seconds) in [
+			("UTC0", 0_i32),
+			("UTC-5", 5 * 60 * 60),
+		] {
+			let rule = PosixTimezone::new(posix.into()).unwrap();
+			let bytes = posix_rule_to_tzif(&rule).unwrap();
 
+			let parsed = TzifFile::parse(&bytes).unwrap();
+			let v3 = parsed.v2_plus
+				.as_ref()
+				.expect("expected TZif v3 block");
 
-		let bytes = posix_rule_to_tzif(&rule).unwrap();
+			assert!(v3.transition_times.is_empty(), "{posix}");
+			assert!(v3.transition_types.is_empty(), "{posix}");
 
-		let parsed = TzifFile::parse(&bytes).unwrap();
-		let v3 = parsed.v2_plus.as_ref().expect("expected TZif v3 block");
+			let actual = TimeZone::tzif("Etc/Fixed", &bytes).unwrap();
+			let expected = TimeZone::posix(posix).unwrap();
 
-		assert!(v3.transition_times.is_empty());
-		assert!(v3.transition_types.is_empty());
-		assert_eq!(parsed.footer.as_deref(), Some(""));
+			for timestamp in [
+				Timestamp::UNIX_EPOCH,
+				Timestamp::now(),
+				"2200-06-01T12:00:00Z".parse().unwrap(),
+			] {
+				assert_eq!(
+					actual.to_offset(timestamp).seconds(),
+					expected_offset_seconds,
+					"unexpected generated offset for {posix} at {timestamp}",
+				);
 
-		let actual = TimeZone::tzif("Etc/UTC", &bytes).unwrap();
-		assert_eq!(actual.to_offset(Timestamp::UNIX_EPOCH), jiff::tz::offset(0));
-		assert_eq!(actual.to_offset(Timestamp::now()), jiff::tz::offset(0));
+				assert_eq!(
+					actual.to_offset(timestamp),
+					expected.to_offset(timestamp),
+					"generated offset differs from POSIX rule {posix} at {timestamp}",
+				);
+			}
+		}
 	}
 }
 
