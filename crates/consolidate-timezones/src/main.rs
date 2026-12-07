@@ -137,7 +137,7 @@ pub fn install_timezone(
     timezone: &PosixTimezone,
 ) -> anyhow::Result<()> {
 
-    let bytes = common::timezone::posix_to_tzif(timezone)?;
+    let bytes = common::timezone::posix_rule_to_tzif(timezone)?;
 
     let path = Path::new(
         "/usr/share/zoneinfo/Custom/PosixDetected"
