@@ -37,8 +37,7 @@ use consolidate_timezones::most_similar;
 
 
 
-#[derive(Debug, Clone, PartialEq, Eq, strum::EnumString, strum::Display)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum TimezonePreference {
 	Tzdb,
 	Posix,
@@ -51,6 +50,7 @@ pub struct Args {
 	#[arg(
 		short = 't',
 		long = "timezone-preference",
+		value_enum,
 		default_value_t = TimezonePreference::Tzdb
 	)]
 	pub timezone_preference: TimezonePreference,
