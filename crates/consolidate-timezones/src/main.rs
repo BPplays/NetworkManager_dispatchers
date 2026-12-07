@@ -254,6 +254,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
 	}
 
 	if timezone.is_none() {
+		info!("No DHCP timezone, using internet estimate");
 		timezone = Some(tzget::get_timezone(
 			tzget::TimezoneLookupStrategy::MostFrequent,
 			Duration::from_secs(5),
