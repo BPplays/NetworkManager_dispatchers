@@ -44,6 +44,9 @@ use strum::{Display, EnumString};
 use std::str::FromStr;
 use uuid::Uuid;
 
+use rustix::process as rixproc;
+use rustix::io::Errno as rustixErrno;
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum StdoutTimestamps {
@@ -251,38 +254,36 @@ impl_from_nice_int!(
 
 /// Retrieves the calling thread's niceness.
 pub fn get_current_niceness() -> io::Result<Nice> {
-	let priority: i32;
-	let errno: i32;
+	let result = rixproc::getpriority_process(
+		None,
+	);
 
-	unsafe {
-		// getpriority() can legitimately return -1.
-		*libc::__errno_location() = 0;
-
-		priority = libc::getpriority(libc::PRIO_PROCESS, 0);
-		errno = *libc::__errno_location();
+	match result {
+		Err(e) => {
+			Err(io::Error::from_raw_os_error(e.raw_os_error()))
+		}
+		Ok(priority) => {
+			Nice::try_from(priority)
+		}
 	}
 
-	if priority == -1 && errno != 0 {
-		return Err(io::Error::from_raw_os_error(errno));
-	}
-
-	Nice::try_from(priority)
 }
 
 /// Sets and verifies the calling thread's niceness.
 pub fn set_niceness(nice: Nice) -> Result<(), SetNiceError> {
-	let result = unsafe {
-		libc::setpriority(
-			libc::PRIO_PROCESS,
-			0,
-			nice.into(),
-		)
-	};
+	let result = rixproc::setpriority_process(
+		None,
+		nice.into(),
+	);
 
-	if result == -1 {
-		return Err(SetNiceError::Set(
-			io::Error::last_os_error(),
-		));
+	match result {
+		Err(e) => {
+			return Err(SetNiceError::Set(
+				io::Error::from_raw_os_error(e.raw_os_error()),
+			));
+		}
+
+		Ok(_) => { }
 	}
 
 	let actual = get_current_niceness()
@@ -503,6 +504,7 @@ mod tests {
 	fn test_many_set_nicenesses() {
 		// WARN: needs perms to raise niceness
 		test_set_niceness(-1);
+		test_set_niceness(0);
 		test_set_niceness(5);
 		test_set_niceness(15);
 		test_set_niceness(19);
