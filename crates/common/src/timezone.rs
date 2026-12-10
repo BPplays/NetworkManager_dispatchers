@@ -139,11 +139,12 @@ pub enum DhcpTimezone {
 	serde::Deserialize,
 )]
 pub struct InterfaceTimezone {
-	pub version: u32,
+	pub version: u64,
 	pub interface: String,
 	// pub dhcp_timezone: DhcpTimezone,
-	pub tzdb_timezone: Option<TzdbTimezone>,
-	pub posix_timezone: Option<PosixTimezone>,
+	pub dhcp_tzdb_timezone: Option<TzdbTimezone>,
+	pub dhcp_posix_timezone: Option<PosixTimezone>,
+	pub wifi_posix_timezone: Option<PosixTimezone>,
 	pub expires: jiff::Timestamp,
 }
 

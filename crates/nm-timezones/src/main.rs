@@ -1,3 +1,5 @@
+//TODO: add correct expiry time
+//TODO: wifi posix timezone
 use std::{net::IpAddr, path::Path, str::FromStr, time::Duration};
 
 use anyhow::Ok as AOk;
@@ -138,10 +140,11 @@ async fn run(args: Args) -> anyhow::Result<()> {
 				(None, Some(_)) => {
 
 					let interface_tz = InterfaceTimezone{
-						version: 1,
+						version: 2,
 						interface: args.dispatcher.interface,
-						tzdb_timezone: tzdb_timezone,
-						posix_timezone: posix_timezone,
+						dhcp_tzdb_timezone: tzdb_timezone,
+						dhcp_posix_timezone: posix_timezone,
+						wifi_posix_timezone: None,
 						expires: jiff::Timestamp::now()
 							.checked_add(Duration::from_hours(24))?,
 					};
@@ -161,8 +164,8 @@ async fn run(args: Args) -> anyhow::Result<()> {
 
 							match existing_tz {
 								Ok(existing_tz) => {
-									existing_tz.tzdb_timezone != interface_tz.tzdb_timezone ||
-									existing_tz.posix_timezone != interface_tz.posix_timezone
+									existing_tz.dhcp_tzdb_timezone != interface_tz.dhcp_tzdb_timezone ||
+									existing_tz.dhcp_posix_timezone != interface_tz.dhcp_posix_timezone
 
 								}
 								Err(_) => {

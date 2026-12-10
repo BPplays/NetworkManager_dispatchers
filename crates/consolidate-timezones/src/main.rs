@@ -129,11 +129,11 @@ pub fn collect_unexpired_timezones(
 			continue;
 		}
 
-		if let Some(tzdb) = timezone.tzdb_timezone {
+		if let Some(tzdb) = timezone.dhcp_tzdb_timezone {
 			tzdb_timezones.push(tzdb);
 		}
 
-		if let Some(posix) = timezone.posix_timezone {
+		if let Some(posix) = timezone.dhcp_posix_timezone {
 			posix_timezones.push(posix);
 		}
 	}

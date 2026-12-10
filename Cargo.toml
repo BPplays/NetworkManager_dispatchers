@@ -23,7 +23,7 @@ tokio = { version = "1.54", features = ["full"] }
 
 libc = "0.2"
 
-nmrs = "3.5.7"
+nmrs = "3.5"
 jiff = { version = "1.1", features = ["serde"] }
 uuid = "1.29"
 tempfile = "3"
